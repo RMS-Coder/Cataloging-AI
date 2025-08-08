@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Busca de Aulas</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; margin: 24px; color: #222; }
+    .header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    input[type="search"] { flex: 1; padding: 10px 12px; font-size: 16px; border: 1px solid #ccc; border-radius: 8px; }
+    .count { color: #666; font-size: 14px; }
+    .results { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+    .card { border: 1px solid #eee; border-radius: 10px; padding: 12px; background: #fff; }
+    .card h3 { margin: 0 0 6px; font-size: 18px; }
+    .card p { margin: 0 0 8px; color: #444; }
+    .card a { color: #0b63ce; text-decoration: none; }
+    .card a:hover { text-decoration: underline; }
+    footer { margin-top: 24px; color: #777; font-size: 13px; }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@7"></script>
+</head>
+<body>
+  <div class="header">
+    <input id="q" type="search" placeholder="Busque por assunto, título ou palavra-chave..." autofocus />
+    <div class="count" id="count"></div>
+  </div>
+
+  <div class="results" id="results"></div>
+
+  <footer>
+    Dica: digite parte do assunto (ex.: "funções", "CSS grid", "DOM").
+  </footer>
+
+  <script>
+    const $q = document.getElementById('q');
+    const $results = document.getElementById('results');
+    const $count = document.getElementById('count');
+    let data = [];
+    let fuse = null;
+
+    function render(list) {
+      $results.innerHTML = '';
+      list.forEach(item => {
+        const el = document.createElement('div');
+        el.className = 'card';
+        el.innerHTML = `
+          <h3>${escapeHtml(item.title)}</h3>
+          <p>${escapeHtml(item.description)}</p>
+          <a href="${encodeURI(item.link)}" target="_blank" rel="noopener">Abrir aula</a>
+        `;
+        $results.appendChild(el);
+      });
+      $count.textContent = list.length ? `${list.length} resultado(s)` : 'Nenhum resultado';
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[s]));
+    }
+
+    function search(q) {
+      const term = q.trim();
+      if (!term) {
+        render(data);
+        return;
+      }
+      const matches = fuse.search(term);
+      render(matches.map(m => m.item));
+    }
+
+    async function init() {
+      try {
+        const res = await fetch('lessons.json', { cache: 'no-store' });
+        data = await res.json();
+        fuse = new Fuse(data, {
+          keys: ['title', 'description'],
+          threshold: 0.38,
+          ignoreLocation: true,
+          minMatchCharLength: 2
+        });
+        render(data);
+      } catch (e) {
+        $results.innerHTML = '<p>Não foi possível carregar o catálogo (lessons.json).</p>';
+      }
+    }
+
+    $q.addEventListener('input', () => search($q.value));
+    init();
+  </script>
+</body>
+</html>
